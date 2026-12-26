@@ -39,6 +39,10 @@ declare_lint_rule! {
     /// ```js
     /// const foo = `'bar'`
     /// ```
+    ///
+    /// ```js
+    /// const foo = `\${bar}`
+    /// ```
     pub NoUnusedTemplateLiteral {
         version: "1.0.0",
         name: "noUnusedTemplateLiteral",
@@ -125,16 +129,17 @@ fn can_convert_to_string_literal(node: &JsTemplateExpression) -> bool {
         // We want to test if any templateElement has violated rule that can convert to string literal, rules are listed below
         // 1. Variant of element is `JsTemplateElement`
         // 2. Content of `ChunkElement` has any special characters, any of `\n`, `'`, `"`
+        // 3. Content of `ChunkElement` has a template-only escape such as `\${`, `$\{`, or `\``
         match element {
             AnyJsTemplateElement::JsTemplateElement(_) => true,
             AnyJsTemplateElement::JsTemplateChunkElement(chunk) => {
                 match chunk.template_chunk_token() {
                     Ok(token) => {
+                        let text = token.text_trimmed();
                         // if token text has any special character
-                        token
-                            .text_trimmed()
-                            .bytes()
+                        text.bytes()
                             .any(|byte| matches!(byte, b'\n' | b'\'' | b'"'))
+                            || has_template_only_escape(text)
                     }
                     Err(_) => {
                         // if we found an error, then just return `true`, which means that this template literal can't be converted to
@@ -145,4 +150,33 @@ fn can_convert_to_string_literal(node: &JsTemplateExpression) -> bool {
             }
         }
     })
+}
+
+/// Returns `true` when `text` contains `\${`, `$\{`, or an escaped backtick.
+///
+/// Those escapes are meaningful in a template literal. Copying them into a string
+/// leaves a useless escape. An escaped backslash is consumed as a pair, so `\\$`
+/// is not treated as `\$`.
+fn has_template_only_escape(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] != b'\\' {
+            index += 1;
+            continue;
+        }
+
+        let Some(&escaped) = bytes.get(index + 1) else {
+            break;
+        };
+
+        match escaped {
+            b'\\' => index += 2,
+            b'`' => return true,
+            b'$' if bytes.get(index + 2) == Some(&b'{') => return true,
+            b'{' if index > 0 && bytes[index - 1] == b'$' => return true,
+            _ => index += 2,
+        }
+    }
+    false
 }

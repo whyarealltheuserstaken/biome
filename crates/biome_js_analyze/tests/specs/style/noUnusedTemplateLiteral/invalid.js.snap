@@ -16,6 +16,11 @@ function foo() { `use strict`; foo(); }
 var foo = `foo\\nbar`;
 var foo = `foo\\\nbar`;
 var foo = `foo\\\\\\\nbar`;
+var foo = `C:\\temp`;
+var foo = `\\$HOME`;
+var foo = `plain $HOME`;
+var foo = `\$HOME`;
+var foo = `\{foo}`;
 ```
 
 # Diagnostics
@@ -283,6 +288,7 @@ invalid.js:11:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━
   > 11 │ var foo = `foo\\\nbar`;
        │           ^^^^^^^^^^^^
     12 │ var foo = `foo\\\\\\\nbar`;
+    13 │ var foo = `C:\\temp`;
   
   i A template literal is only needed for interpolation or special-character handling. Without them, a regular string is simpler.
   
@@ -293,6 +299,7 @@ invalid.js:11:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━
     11    │ - var·foo·=·`foo\\\nbar`;
        11 │ + var·foo·=·"foo\\\nbar";
     12 12 │   var foo = `foo\\\\\\\nbar`;
+    13 13 │   var foo = `C:\\temp`;
   
 
 ```
@@ -306,6 +313,8 @@ invalid.js:12:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━
     11 │ var foo = `foo\\\nbar`;
   > 12 │ var foo = `foo\\\\\\\nbar`;
        │           ^^^^^^^^^^^^^^^^
+    13 │ var foo = `C:\\temp`;
+    14 │ var foo = `\\$HOME`;
   
   i A template literal is only needed for interpolation or special-character handling. Without them, a regular string is simpler.
   
@@ -315,6 +324,132 @@ invalid.js:12:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━
     11 11 │   var foo = `foo\\\nbar`;
     12    │ - var·foo·=·`foo\\\\\\\nbar`;
        12 │ + var·foo·=·"foo\\\\\\\nbar";
+    13 13 │   var foo = `C:\\temp`;
+    14 14 │   var foo = `\\$HOME`;
+  
+
+```
+
+```
+invalid.js:13:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary template literal.
+  
+    11 │ var foo = `foo\\\nbar`;
+    12 │ var foo = `foo\\\\\\\nbar`;
+  > 13 │ var foo = `C:\\temp`;
+       │           ^^^^^^^^^^
+    14 │ var foo = `\\$HOME`;
+    15 │ var foo = `plain $HOME`;
+  
+  i A template literal is only needed for interpolation or special-character handling. Without them, a regular string is simpler.
+  
+  i Safe fix: Replace with string literal
+  
+    11 11 │   var foo = `foo\\\nbar`;
+    12 12 │   var foo = `foo\\\\\\\nbar`;
+    13    │ - var·foo·=·`C:\\temp`;
+       13 │ + var·foo·=·"C:\\temp";
+    14 14 │   var foo = `\\$HOME`;
+    15 15 │   var foo = `plain $HOME`;
+  
+
+```
+
+```
+invalid.js:14:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary template literal.
+  
+    12 │ var foo = `foo\\\\\\\nbar`;
+    13 │ var foo = `C:\\temp`;
+  > 14 │ var foo = `\\$HOME`;
+       │           ^^^^^^^^^
+    15 │ var foo = `plain $HOME`;
+    16 │ var foo = `\$HOME`;
+  
+  i A template literal is only needed for interpolation or special-character handling. Without them, a regular string is simpler.
+  
+  i Safe fix: Replace with string literal
+  
+    12 12 │   var foo = `foo\\\\\\\nbar`;
+    13 13 │   var foo = `C:\\temp`;
+    14    │ - var·foo·=·`\\$HOME`;
+       14 │ + var·foo·=·"\\$HOME";
+    15 15 │   var foo = `plain $HOME`;
+    16 16 │   var foo = `\$HOME`;
+  
+
+```
+
+```
+invalid.js:15:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary template literal.
+  
+    13 │ var foo = `C:\\temp`;
+    14 │ var foo = `\\$HOME`;
+  > 15 │ var foo = `plain $HOME`;
+       │           ^^^^^^^^^^^^^
+    16 │ var foo = `\$HOME`;
+    17 │ var foo = `\{foo}`;
+  
+  i A template literal is only needed for interpolation or special-character handling. Without them, a regular string is simpler.
+  
+  i Safe fix: Replace with string literal
+  
+    13 13 │   var foo = `C:\\temp`;
+    14 14 │   var foo = `\\$HOME`;
+    15    │ - var·foo·=·`plain·$HOME`;
+       15 │ + var·foo·=·"plain·$HOME";
+    16 16 │   var foo = `\$HOME`;
+    17 17 │   var foo = `\{foo}`;
+  
+
+```
+
+```
+invalid.js:16:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary template literal.
+  
+    14 │ var foo = `\\$HOME`;
+    15 │ var foo = `plain $HOME`;
+  > 16 │ var foo = `\$HOME`;
+       │           ^^^^^^^^
+    17 │ var foo = `\{foo}`;
+  
+  i A template literal is only needed for interpolation or special-character handling. Without them, a regular string is simpler.
+  
+  i Safe fix: Replace with string literal
+  
+    14 14 │   var foo = `\\$HOME`;
+    15 15 │   var foo = `plain $HOME`;
+    16    │ - var·foo·=·`\$HOME`;
+       16 │ + var·foo·=·"\$HOME";
+    17 17 │   var foo = `\{foo}`;
+  
+
+```
+
+```
+invalid.js:17:11 lint/style/noUnusedTemplateLiteral  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unnecessary template literal.
+  
+    15 │ var foo = `plain $HOME`;
+    16 │ var foo = `\$HOME`;
+  > 17 │ var foo = `\{foo}`;
+       │           ^^^^^^^^
+  
+  i A template literal is only needed for interpolation or special-character handling. Without them, a regular string is simpler.
+  
+  i Safe fix: Replace with string literal
+  
+    15 15 │   var foo = `plain $HOME`;
+    16 16 │   var foo = `\$HOME`;
+    17    │ - var·foo·=·`\{foo}`;
+       17 │ + var·foo·=·"\{foo}";
   
 
 ```

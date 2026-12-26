@@ -9,3 +9,12 @@ var foo = `back${x}tick`;
 var foo = tag`backtick`;
 var foo = `something 
 else`;
+var foo = `\${foo}`;
+var foo = `prefix \${foo} suffix`;
+var foo = `\\\${foo}`;
+var foo = `\\${foo}`;
+var foo = `\${`;
+var foo = `\``;
+var foo = `$\{foo}`;
+var foo = `tail \${user_config.path}`;
+var foo = `\${foo`;

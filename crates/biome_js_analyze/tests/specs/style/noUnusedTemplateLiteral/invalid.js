@@ -10,3 +10,8 @@ function foo() { `use strict`; foo(); }
 var foo = `foo\\nbar`;
 var foo = `foo\\\nbar`;
 var foo = `foo\\\\\\\nbar`;
+var foo = `C:\\temp`;
+var foo = `\\$HOME`;
+var foo = `plain $HOME`;
+var foo = `\$HOME`;
+var foo = `\{foo}`;
