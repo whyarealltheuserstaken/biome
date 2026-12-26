@@ -78,6 +78,49 @@ describe("Biome WebAssembly lintContent", () => {
 		expect(jsResult.diagnostics.length).toBeGreaterThan(0);
 	});
 
+	it("should skip linting protected lockfiles when the linter is disabled", () => {
+		biome.applyConfiguration(projectKey, { linter: { enabled: false } });
+		const content = '{"foo":true,}';
+
+		expect(
+			biome.lintContent(projectKey, content, {
+				filePath: "package-lock.json",
+			}),
+		).toEqual({ content, diagnostics: [] });
+	});
+
+	it("should skip linting protected lockfiles when the JSON linter is disabled", () => {
+		biome.applyConfiguration(projectKey, {
+			json: { linter: { enabled: false } },
+		});
+		const content = '{"foo":true,}';
+
+		expect(
+			biome.lintContent(projectKey, content, {
+				filePath: "package-lock.json",
+			}),
+		).toEqual({ content, diagnostics: [] });
+		expect(
+			biome.lintContent(projectKey, inputCode, { filePath: "example.js" })
+				.diagnostics.length,
+		).toBeGreaterThan(0);
+	});
+
+	it("should skip linting protected lockfiles when the linter is enabled", () => {
+		biome.applyConfiguration(projectKey, { linter: { enabled: true } });
+		const content = '{"foo":true,}';
+
+		expect(
+			biome.lintContent(projectKey, content, {
+				filePath: "package-lock.json",
+			}),
+		).toEqual({ content, diagnostics: [] });
+		expect(
+			biome.lintContent(projectKey, content, { filePath: "example.json" })
+				.diagnostics.length,
+		).toBeGreaterThan(0);
+	});
+
 	describe("fixFileMode is undefined/omitted", () => {
 		it("should emit diagnostics", () => {
 			const result = biome.lintContent(projectKey, inputCode, {

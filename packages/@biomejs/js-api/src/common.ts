@@ -300,12 +300,14 @@ export class BiomeCommon<Configuration, Diagnostic> {
 	}
 
 	/**
-	 * Returns whether `feature` is disabled for `path` by the project configuration.
+	 * Returns whether `feature` should be skipped for `path`.
 	 *
-	 * Callers pass in-memory content and a path hint, so ignore checks against the
-	 * filesystem are skipped.
+	 * Protected lockfiles are reported as `"protected"` even when the feature is
+	 * disabled, because protection overwrites `"featureNotEnabled"`. Callers pass
+	 * in-memory content and a path hint, so ignore checks against the filesystem
+	 * are skipped.
 	 */
-	private isFeatureDisabled(
+	private shouldSkipFeature(
 		projectKey: ProjectKey,
 		path: BiomePath,
 		feature: FeatureKind,
@@ -318,7 +320,8 @@ export class BiomeCommon<Configuration, Diagnostic> {
 				ignoreKind: "path",
 				skipIgnoreCheck: true,
 			});
-			return featuresSupported[feature] === "featureNotEnabled";
+			const status = featuresSupported[feature];
+			return status === "featureNotEnabled" || status === "protected";
 		});
 	}
 
@@ -369,7 +372,7 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		content: string,
 		options: FormatContentOptions | FormatContentDebugOptions,
 	): FormatResult<Diagnostic> | FormatDebugResult<Diagnostic> {
-		if (this.isFeatureDisabled(projectKey, options.filePath, "format")) {
+		if (this.shouldSkipFeature(projectKey, options.filePath, "format")) {
 			return isFormatContentDebug(options)
 				? { content, diagnostics: [], ir: "" }
 				: { content, diagnostics: [] };
@@ -434,7 +437,7 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		content: string,
 		{ filePath, fixFileMode }: LintContentOptions,
 	): LintResult<Diagnostic> {
-		if (this.isFeatureDisabled(projectKey, filePath, "lint")) {
+		if (this.shouldSkipFeature(projectKey, filePath, "lint")) {
 			return { content, diagnostics: [] };
 		}
 

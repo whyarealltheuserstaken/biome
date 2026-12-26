@@ -90,6 +90,54 @@ describe("Biome WebAssembly formatContent", () => {
 		).toEqual("let a = 1;\n");
 	});
 
+	it("should skip formatting protected lockfiles when the formatter is disabled", () => {
+		biome.applyConfiguration(projectKey, { formatter: { enabled: false } });
+		const content = '{"foo":true}';
+
+		expect(
+			biome.formatContent(projectKey, content, {
+				filePath: "package-lock.json",
+			}),
+		).toEqual({ content, diagnostics: [] });
+		expect(
+			biome.formatContent(projectKey, content, {
+				filePath: "npm-shrinkwrap.json",
+			}),
+		).toEqual({ content, diagnostics: [] });
+	});
+
+	it("should skip formatting protected lockfiles when the JSON formatter is disabled", () => {
+		biome.applyConfiguration(projectKey, {
+			json: { formatter: { enabled: false } },
+		});
+		const content = '{"foo":true}';
+
+		expect(
+			biome.formatContent(projectKey, content, {
+				filePath: "package-lock.json",
+			}),
+		).toEqual({ content, diagnostics: [] });
+		expect(
+			biome.formatContent(projectKey, "let a=1", { filePath: "example.js" })
+				.content,
+		).toEqual("let a = 1;\n");
+	});
+
+	it("should skip formatting protected lockfiles when the formatter is enabled", () => {
+		biome.applyConfiguration(projectKey, { formatter: { enabled: true } });
+		const content = '{"foo":true}';
+
+		expect(
+			biome.formatContent(projectKey, content, {
+				filePath: "package-lock.json",
+			}),
+		).toEqual({ content, diagnostics: [] });
+		expect(
+			biome.formatContent(projectKey, content, { filePath: "example.json" })
+				.content,
+		).toEqual('{ "foo": true }\n');
+	});
+
 	it("should not format and have diagnostics", () => {
 		const content = "function   () {  }";
 		const result = biome.formatContent(projectKey, content, {
