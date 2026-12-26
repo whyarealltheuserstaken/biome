@@ -40,10 +40,7 @@ impl FormatNodeRule<MdFencedCodeBlock> for FormatMdFencedCodeBlock {
         let has_code_content = content
             .iter()
             .any(|item| matches!(item, AnyMdInline::MdCodeContent(_)));
-        let opening_fence_indent = indent
-            .iter()
-            .map(|token| token.md_indent_char_token().map(|token| token.text().len()))
-            .sum::<Result<usize, _>>()?;
+        let opening_fence_indent = indent.width();
 
         for token in indent.iter() {
             if has_quote_prefix {

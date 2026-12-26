@@ -1,0 +1,54 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/indentWidth/fenced_code_block_tab_indent.md
+---
+
+# Input
+
+```md
+- unordered
+
+	```
+	x
+	```
+
+1. ordered
+
+	```
+	z
+	```
+
+```
+
+
+# Options
+
+```json
+{
+  "markdown": {
+    "formatter": {
+      "indentWidth": 4
+    },
+    "parser": {
+      "gfm": true
+    }
+  }
+}
+```
+
+# Formatted
+
+```md
+- unordered
+
+    ```
+    x
+    ```
+
+1. ordered
+
+    ```
+    z
+    ```
+
+```

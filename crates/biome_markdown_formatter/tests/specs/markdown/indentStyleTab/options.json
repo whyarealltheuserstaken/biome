@@ -1,0 +1,10 @@
+{
+  "markdown": {
+    "formatter": {
+      "indentStyle": "tab"
+    },
+    "parser": {
+      "gfm": true
+    }
+  }
+}

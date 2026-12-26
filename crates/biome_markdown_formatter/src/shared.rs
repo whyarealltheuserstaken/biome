@@ -142,13 +142,73 @@ pub(crate) fn format_removed_quote_boundary(
     }
 }
 
+/// CommonMark advances a tab to the next four-column tab stop.
+pub(crate) const TAB_STOP_SPACES: usize = 4;
+
+/// Returns the column after one space or tab, or `None` when `byte` is not indent.
+pub(crate) fn column_after_indent_byte(column: usize, byte: u8) -> Option<usize> {
+    match byte {
+        b' ' => Some(column + 1),
+        b'\t' => Some(column + (TAB_STOP_SPACES - (column % TAB_STOP_SPACES))),
+        _ => None,
+    }
+}
+
+/// Result of removing indent from the start of a code line.
+pub(crate) struct StrippedIndent<'a> {
+    /// Bytes of leading spaces and tabs consumed from `text`.
+    pub(crate) consumed: usize,
+    /// Spaces that replace the unused tail of a tab that crossed the target.
+    pub(crate) leftover_spaces: usize,
+    /// Remaining text after the consumed indent.
+    pub(crate) rest: &'a str,
+}
+
+/// Removes leading indent from `text` until `column` reaches `target_column`.
+///
+/// Tabs expand to the next four-column stop. When a tab crosses
+/// `target_column`, the columns past that target stay as spaces so the code
+/// keeps the same visual indent.
+pub(crate) fn strip_indent_to_column(
+    text: &str,
+    mut column: usize,
+    target_column: usize,
+) -> StrippedIndent<'_> {
+    let bytes = text.as_bytes();
+    let mut consumed = 0usize;
+    let mut leftover_spaces = 0usize;
+
+    while column < target_column {
+        let Some(&byte) = bytes.get(consumed) else {
+            break;
+        };
+        let Some(next_column) = column_after_indent_byte(column, byte) else {
+            break;
+        };
+        consumed += 1;
+        if next_column > target_column {
+            leftover_spaces = next_column - target_column;
+            break;
+        }
+        column = next_column;
+    }
+
+    StrippedIndent {
+        consumed,
+        leftover_spaces,
+        rest: text.get(consumed..).unwrap_or(""),
+    }
+}
+
 /// Writes the lines of a block's literal token as they're written in the
 /// source, such as the code of a fenced code block.
 ///
 /// The literal starts with the line break that ends the block's opening line.
 /// That line break isn't written, because the node that writes the opening
-/// line ends it. Each line loses up to `max_indent` leading spaces, and line
-/// breaks are written as literal line breaks.
+/// line ends it. Each line loses up to `max_indent` columns of leading indent,
+/// counting tabs as advancing to the next four-column stop, and line breaks
+/// are written as literal line breaks. A tab that only partly belongs to that
+/// indent leaves the remaining columns as spaces.
 pub(crate) struct FormatLiteralLines<'a> {
     pub(crate) token: &'a MarkdownSyntaxToken,
     pub(crate) max_indent: usize,
@@ -179,13 +239,14 @@ impl Format<MarkdownFormatContext> for FormatLiteralLines<'_> {
         };
 
         while line_start < bytes.len() {
-            let mut content_start = line_start;
-            let max_content_start = line_start + self.max_indent;
-            while content_start < bytes.len()
-                && content_start < max_content_start
-                && bytes[content_start] == b' '
-            {
-                content_start += 1;
+            let stripped =
+                strip_indent_to_column(text.get(line_start..).unwrap_or(""), 0, self.max_indent);
+            let content_start = line_start + stripped.consumed;
+            let leftover_spaces = stripped.leftover_spaces;
+            if leftover_spaces > 0 {
+                for _ in 0..leftover_spaces {
+                    token(" ").fmt(f)?;
+                }
             }
 
             let mut line_end = content_start;

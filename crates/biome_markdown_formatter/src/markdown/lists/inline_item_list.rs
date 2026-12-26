@@ -3,7 +3,9 @@ use crate::markdown::auxiliary::hard_line::FormatMdFormatHardLineOptions;
 use crate::markdown::auxiliary::inline_italic::FormatMdInlineItalicOptions;
 use crate::markdown::auxiliary::textual::FormatMdTextualOptions;
 use crate::prelude::*;
-use crate::shared::{TextContext, TextPrintMode, TrimMode};
+use crate::shared::{
+    TextContext, TextPrintMode, TrimMode, column_after_indent_byte, strip_indent_to_column,
+};
 use crate::words::{ProseItem, ProseItemList, WordGroup};
 use biome_formatter::Format;
 use biome_markdown_syntax::MdBullet;
@@ -197,7 +199,7 @@ use biome_markdown_syntax::{
     AnyMdInline, MarkdownLanguage, MdFencedCodeBlock, MdIndentCodeBlock, MdIndentToken,
     MdInlineItemList, MdTextual,
 };
-use biome_rowan::{AstNode, AstNodeListIterator};
+use biome_rowan::{AstNode, AstNodeListIterator, TextSize};
 use std::{
     iter::{FusedIterator, Peekable},
     ops::Range,
@@ -781,14 +783,25 @@ impl FormatMdInlineItemList {
 
     /// Formats fenced code block content: each source line becomes a separate
     /// IR entry joined by `hard_line_break`. Continuation-indent tokens are
-    /// removed (the enclosing `align()` handles indentation). Spaces within
-    /// lines are preserved verbatim. Trailing spaces before a newline are
-    /// stripped.
+    /// removed (the enclosing `align()` handles indentation). Leading indent
+    /// on a code line is removed up to the opening fence's source column, with
+    /// tabs counted as CommonMark tab stops. Spaces within lines are preserved
+    /// verbatim. Trailing spaces before a newline are stripped.
     fn fmt_fenced_code_block(
         &self,
         node: &MdInlineItemList,
         f: &mut MarkdownFormatter,
     ) -> FormatResult<()> {
+        let fence_column = node
+            .syntax()
+            .ancestors()
+            .find_map(MdFencedCodeBlock::cast)
+            .map(|block| opening_fence_column(&block))
+            .transpose()?
+            .unwrap_or(0);
+        let mut at_line_start = true;
+        let mut column = 0usize;
+
         for item in FencedCodeContentIterator::new(node.iter()) {
             match item {
                 FencedCodeContentItem::NewlineRun {
@@ -842,41 +855,71 @@ impl FormatMdInlineItemList {
                         }
                         write!(f, [hard_line_break()])?;
                     }
+                    at_line_start = true;
+                    column = 0;
                 }
                 FencedCodeContentItem::Text {
                     text: md_text,
                     next_is_newline_or_end,
                 } => {
-                    let token = md_text.value_token()?;
-                    if next_is_newline_or_end {
-                        let trimmed = token.text().trim_end();
-                        if trimmed.len() < token.text().len() {
-                            f.context()
-                                .comments()
-                                .mark_suppression_checked(md_text.syntax());
-                            write!(
-                                f,
-                                [format_replaced(
-                                    &token,
-                                    &text(trimmed, Some(token.text_trimmed_range().start()))
-                                )]
-                            )?;
-                        } else {
-                            write!(f, [md_text.format()])?;
-                        }
+                    let value_token = md_text.value_token()?;
+                    let source = value_token.text_trimmed();
+                    let stripped = if at_line_start {
+                        strip_indent_to_column(source, column, fence_column)
+                    } else {
+                        strip_indent_to_column(source, column, column)
+                    };
+                    let content = if next_is_newline_or_end {
+                        stripped.rest.trim_end()
+                    } else {
+                        stripped.rest
+                    };
+                    let leading_changed = stripped.consumed > 0 || stripped.leftover_spaces > 0;
+                    let trailing_changed = content.len() < stripped.rest.len();
+
+                    if leading_changed || trailing_changed {
+                        f.context()
+                            .comments()
+                            .mark_suppression_checked(md_text.syntax());
+                        let start = value_token.text_trimmed_range().start()
+                            + TextSize::from(stripped.consumed as u32);
+                        write!(
+                            f,
+                            [format_replaced(
+                                &value_token,
+                                &format_with(|f| {
+                                    for _ in 0..stripped.leftover_spaces {
+                                        write!(f, [token(" ")])?;
+                                    }
+                                    if !content.is_empty() {
+                                        write!(f, [text(content, Some(start))])?;
+                                    }
+                                    Ok(())
+                                })
+                            )]
+                        )?;
                     } else {
                         write!(f, [md_text.format()])?;
                     }
+                    at_line_start = false;
                 }
                 FencedCodeContentItem::Indent(indent) => {
                     f.context()
                         .comments()
                         .mark_suppression_checked(indent.syntax());
                     let char_token = indent.md_indent_char_token()?;
+                    if at_line_start {
+                        for byte in char_token.text_trimmed().bytes() {
+                            if let Some(next_column) = column_after_indent_byte(column, byte) {
+                                column = next_column;
+                            }
+                        }
+                    }
                     write!(f, [format_removed(&char_token)])?;
                 }
                 FencedCodeContentItem::Other(item) => {
                     write!(f, [item.format()])?;
+                    at_line_start = false;
                 }
             }
         }
@@ -1156,6 +1199,24 @@ impl FormatMdInlineItemList {
 
         fill.finish()
     }
+}
+
+/// Returns the opening fence's visual column.
+///
+/// `line_start_column` stops at the fenced block's first token. That token is
+/// the fence indent when the fence has its own indent, so the indent tokens
+/// still have to be counted with CommonMark tab stops.
+fn opening_fence_column(block: &MdFencedCodeBlock) -> FormatResult<usize> {
+    let mut column = block.line_start_column();
+    for indent in block.indent() {
+        let char_token = indent.md_indent_char_token()?;
+        for byte in char_token.text_trimmed().bytes() {
+            if let Some(next_column) = column_after_indent_byte(column, byte) {
+                column = next_column;
+            }
+        }
+    }
+    Ok(column)
 }
 
 /// The separator that precedes an entry of a prose fill.
