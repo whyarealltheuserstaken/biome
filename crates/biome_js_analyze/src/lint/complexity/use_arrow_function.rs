@@ -8,13 +8,14 @@ use biome_js_factory::make;
 use biome_js_semantic::{BindingExtensions, SemanticModel};
 use biome_js_syntax::{
     AnyJsExpression, AnyJsFunctionBody, AnyJsMemberExpression, AnyJsStatement,
-    JsAssignmentExpression, JsComputedMemberAssignment, JsConstructorClassMember, JsExtendsClause,
-    JsFunctionBody, JsFunctionDeclaration, JsFunctionExportDefaultDeclaration,
-    JsFunctionExpression, JsGetterClassMember, JsGetterObjectMember, JsInitializerClause,
-    JsInstanceofExpression, JsLogicalOperator, JsMethodClassMember, JsMethodObjectMember, JsModule,
-    JsNewExpression, JsNewTargetExpression, JsReferenceIdentifier, JsScript, JsSetterClassMember,
-    JsSetterObjectMember, JsStaticInitializationBlockClassMember, JsStaticMemberAssignment,
-    JsSyntaxKind, JsThisExpression, JsVariableDeclarator, T,
+    JsAssignmentExpression, JsComputedMemberAssignment, JsComputedMemberName,
+    JsConstructorClassMember, JsExtendsClause, JsFunctionBody, JsFunctionDeclaration,
+    JsFunctionExportDefaultDeclaration, JsFunctionExpression, JsGetterClassMember,
+    JsGetterObjectMember, JsInitializerClause, JsInstanceofExpression, JsLogicalOperator,
+    JsMethodClassMember, JsMethodObjectMember, JsModule, JsNewExpression, JsNewTargetExpression,
+    JsReferenceIdentifier, JsScript, JsSetterClassMember, JsSetterObjectMember,
+    JsStaticInitializationBlockClassMember, JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode,
+    JsThisExpression, JsVariableDeclarator, T,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
@@ -55,6 +56,16 @@ declare_lint_rule! {
     /// ```js
     /// const f = function() {
     ///     return this.prop;
+    /// }
+    /// ```
+    ///
+    /// Function expressions that use `this` in a computed member name are ignored:
+    ///
+    /// ```js
+    /// const makeClass = function() {
+    ///     return class {
+    ///         [this.methodName]() {}
+    ///     };
     /// }
     /// ```
     ///
@@ -122,7 +133,10 @@ impl Rule for UseArrowFunction {
             AnyThisScope::KIND_SET
                 .union(JsThisExpression::KIND_SET)
                 .union(JsNewTargetExpression::KIND_SET)
-                .union(JsReferenceIdentifier::KIND_SET),
+                .union(JsReferenceIdentifier::KIND_SET)
+                .union(JsFunctionBody::KIND_SET)
+                .union(JsInitializerClause::KIND_SET)
+                .union(JsComputedMemberName::KIND_SET),
         );
 
         let AnyThisScope::JsFunctionExpression(function_expression) = scope else {
@@ -157,12 +171,12 @@ impl Rule for UseArrowFunction {
         while let Some(event) = preorder.next() {
             match event {
                 WalkEvent::Enter(node) => {
-                    if node != *root
-                        && let Some(_) = AnyThisScope::cast_ref(&node)
-                    {
-                        // Stop crawling when we hit another function scope.
+                    if node != *root && should_skip_nested_this_scope(&node, root) {
                         preorder.skip_subtree();
-                    } else if matches!(
+                        continue;
+                    }
+
+                    if matches!(
                         node.kind(),
                         JsSyntaxKind::JS_THIS_EXPRESSION | JsSyntaxKind::JS_NEW_TARGET_EXPRESSION
                     ) {
@@ -448,6 +462,125 @@ declare_node_union! {
         | JsSetterClassMember
         | JsSetterObjectMember
         | JsStaticInitializationBlockClassMember
+}
+
+/// Returns `true` if `node` starts a nested region whose `this`, `arguments`,
+/// and `new.target` do not belong to `root`.
+///
+/// Nested functions, modules, scripts, and static blocks bind those names for
+/// their whole subtree. Methods, getters, setters, and constructors bind them
+/// only in the body and in parameter defaults and binding keys. Class field,
+/// auto-accessor, and TypeScript initialized property-signature initializers do
+/// not use the enclosing function's `this`. Computed member names and decorator
+/// expressions are evaluated with the enclosing function's bindings, so the walk
+/// continues into those parts.
+fn should_skip_nested_this_scope(node: &JsSyntaxNode, root: &JsSyntaxNode) -> bool {
+    if matches!(
+        node.kind(),
+        JsSyntaxKind::JS_FUNCTION_EXPRESSION
+            | JsSyntaxKind::JS_FUNCTION_DECLARATION
+            | JsSyntaxKind::JS_FUNCTION_EXPORT_DEFAULT_DECLARATION
+            | JsSyntaxKind::JS_MODULE
+            | JsSyntaxKind::JS_SCRIPT
+            | JsSyntaxKind::JS_STATIC_INITIALIZATION_BLOCK_CLASS_MEMBER
+    ) {
+        return true;
+    }
+
+    if JsFunctionBody::can_cast(node.kind())
+        && node
+            .parent()
+            .is_some_and(|parent| is_member_with_own_this(parent.kind()))
+    {
+        return true;
+    }
+
+    if is_class_field_initializer(node) {
+        return true;
+    }
+
+    is_member_parameter_expression(node, root)
+}
+
+/// Returns `true` if `node` is the initializer of a class field, auto-accessor,
+/// or TypeScript initialized property signature.
+///
+/// Field and auto-accessor initializers bind `this` to the instance or class.
+/// Declare and ambient initializers are not evaluated with the enclosing
+/// function's bindings. The member's computed name and decorators still use
+/// those bindings.
+fn is_class_field_initializer(node: &JsSyntaxNode) -> bool {
+    JsInitializerClause::can_cast(node.kind())
+        && node.parent().is_some_and(|parent| {
+            matches!(
+                parent.kind(),
+                JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER
+                    | JsSyntaxKind::TS_INITIALIZED_PROPERTY_SIGNATURE_CLASS_MEMBER
+            )
+        })
+}
+
+/// Returns `true` if `kind` is a class or object member whose body has its own `this`.
+fn is_member_with_own_this(kind: JsSyntaxKind) -> bool {
+    matches!(
+        kind,
+        JsSyntaxKind::JS_CONSTRUCTOR_CLASS_MEMBER
+            | JsSyntaxKind::JS_GETTER_CLASS_MEMBER
+            | JsSyntaxKind::JS_GETTER_OBJECT_MEMBER
+            | JsSyntaxKind::JS_METHOD_CLASS_MEMBER
+            | JsSyntaxKind::JS_METHOD_OBJECT_MEMBER
+            | JsSyntaxKind::JS_SETTER_CLASS_MEMBER
+            | JsSyntaxKind::JS_SETTER_OBJECT_MEMBER
+    )
+}
+
+/// Returns `true` if `node` is a parameter default or computed binding key of a
+/// nested method, getter, setter, or constructor.
+///
+/// Those expressions run when the member is called, so `this` refers to the
+/// member. Parameter decorator expressions run when the class or object is
+/// created and keep the enclosing `this`. Defaults of `root` itself also keep
+/// the enclosing `this`.
+fn is_member_parameter_expression(node: &JsSyntaxNode, root: &JsSyntaxNode) -> bool {
+    if !JsInitializerClause::can_cast(node.kind())
+        && node.kind() != JsSyntaxKind::JS_COMPUTED_MEMBER_NAME
+    {
+        return false;
+    }
+
+    let mut inside_decorator = false;
+    let mut inside_parameters = false;
+    for ancestor in node.ancestors().skip(1) {
+        if ancestor == *root {
+            return false;
+        }
+        match ancestor.kind() {
+            JsSyntaxKind::JS_DECORATOR => inside_decorator = true,
+            JsSyntaxKind::JS_PARAMETERS | JsSyntaxKind::JS_CONSTRUCTOR_PARAMETERS => {
+                inside_parameters = true;
+            }
+            // Setter parameters are not wrapped in a parameter list.
+            JsSyntaxKind::JS_FORMAL_PARAMETER
+                if ancestor.parent().is_some_and(|parent| {
+                    matches!(
+                        parent.kind(),
+                        JsSyntaxKind::JS_SETTER_CLASS_MEMBER | JsSyntaxKind::JS_SETTER_OBJECT_MEMBER
+                    )
+                }) =>
+            {
+                inside_parameters = true;
+            }
+            kind if is_member_with_own_this(kind) => {
+                return inside_parameters && !inside_decorator;
+            }
+            JsSyntaxKind::JS_FUNCTION_EXPRESSION
+            | JsSyntaxKind::JS_FUNCTION_DECLARATION
+            | JsSyntaxKind::JS_FUNCTION_EXPORT_DEFAULT_DECLARATION
+            | JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION => return false,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Returns `true` if `function_expression` is part of the initializer of a `for` or `for-in` statement.
