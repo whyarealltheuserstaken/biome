@@ -1,0 +1,225 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: nameCollision.cjs
+---
+# Input
+```cjs
+// Sloppy-mode block functions are hoisted out of the else block scope.
+
+function sloppyHoistedFunction(a) {
+    if (a) {
+        return typeof g;
+    } else {
+        function g() {
+            return 2;
+        }
+        return typeof g;
+    }
+}
+
+function sloppyCollidingFunction(a) {
+    function g() {
+        return 1;
+    }
+    if (a) {
+        return g();
+    } else {
+        function g() {
+            return 2;
+        }
+        return g();
+    }
+}
+
+function sloppyUniqueFunction(a) {
+    if (a) {
+        return 1;
+    } else {
+        function g() {
+            return 2;
+        }
+        return g();
+    }
+}
+
+function sloppyUnbracedElseFunction(a) {
+    if (a) {
+        return typeof g;
+    } else function g() {
+        return 2;
+    }
+}
+
+function sloppyLabelledFunction(a) {
+    if (a) {
+        return typeof g;
+    } else {
+        label: function g() {
+            return 2;
+        }
+        return typeof g;
+    }
+}
+
+function sloppyNestedLabelledFunction(a) {
+    if (a) {
+        return typeof g;
+    } else {
+        l1: l2: function g() {
+            return 2;
+        }
+        return typeof g;
+    }
+}
+
+```
+
+# Diagnostics
+```
+nameCollision.cjs:6:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+     4 │     if (a) {
+     5 │         return typeof g;
+   > 6 │     } else {
+       │       ^^^^^^
+   > 7 │         function g() {
+   > 8 │             return 2;
+   > 9 │         }
+  > 10 │         return typeof g;
+  > 11 │     }
+       │     ^
+    12 │ }
+    13 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.cjs:20:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    18 │     if (a) {
+    19 │         return g();
+  > 20 │     } else {
+       │       ^^^^^^
+  > 21 │         function g() {
+  > 22 │             return 2;
+  > 23 │         }
+  > 24 │         return g();
+  > 25 │     }
+       │     ^
+    26 │ }
+    27 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.cjs:31:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    29 │     if (a) {
+    30 │         return 1;
+  > 31 │     } else {
+       │       ^^^^^^
+  > 32 │         function g() {
+  > 33 │             return 2;
+  > 34 │         }
+  > 35 │         return g();
+  > 36 │     }
+       │     ^
+    37 │ }
+    38 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    29 29 │       if (a) {
+    30 30 │           return 1;
+    31    │ - ····}·else·{
+       31 │ + ····}
+    32 32 │           function g() {
+    33 33 │               return 2;
+    34 34 │           }
+    35 35 │           return g();
+    36    │ - ····}
+    37 36 │   }
+    38 37 │   
+  
+
+```
+
+```
+nameCollision.cjs:42:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    40 │     if (a) {
+    41 │         return typeof g;
+  > 42 │     } else function g() {
+       │       ^^^^^^^^^^^^^^^^^^^
+  > 43 │         return 2;
+  > 44 │     }
+       │     ^
+    45 │ }
+    46 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.cjs:50:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    48 │     if (a) {
+    49 │         return typeof g;
+  > 50 │     } else {
+       │       ^^^^^^
+  > 51 │         label: function g() {
+  > 52 │             return 2;
+  > 53 │         }
+  > 54 │         return typeof g;
+  > 55 │     }
+       │     ^
+    56 │ }
+    57 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.cjs:61:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    59 │     if (a) {
+    60 │         return typeof g;
+  > 61 │     } else {
+       │       ^^^^^^
+  > 62 │         l1: l2: function g() {
+  > 63 │             return 2;
+  > 64 │         }
+  > 65 │         return typeof g;
+  > 66 │     }
+       │     ^
+    67 │ }
+    68 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```

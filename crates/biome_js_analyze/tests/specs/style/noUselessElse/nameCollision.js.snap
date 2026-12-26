@@ -1,0 +1,858 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: nameCollision.js
+---
+# Input
+```js
+// The safe fix must not hoist an else-block declaration that collides with an outer binding.
+
+function collideConst(a) {
+    const v = 1;
+    if (a) {
+        return v;
+    } else {
+        const v = 2;
+        return v;
+    }
+}
+
+function collideLet(a) {
+    let v = 1;
+    if (a) {
+        return v;
+    } else {
+        let v = 2;
+        return v;
+    }
+}
+
+function collideFunction(a) {
+    function v() {
+        return 1;
+    }
+    if (a) {
+        return v();
+    } else {
+        function v() {
+            return 2;
+        }
+        return v();
+    }
+}
+
+function collideClass(a) {
+    class V {}
+    if (a) {
+        return V;
+    } else {
+        class V {}
+        return V;
+    }
+}
+
+function collideDestructured(a, obj) {
+    const v = 1;
+    if (a) {
+        return v;
+    } else {
+        const { v } = obj;
+        return v;
+    }
+}
+
+function collideArrayDestructured(a, arr) {
+    const v = 1;
+    if (a) {
+        return v;
+    } else {
+        const [v] = arr;
+        return v;
+    }
+}
+
+function collideParam(v) {
+    if (v) {
+        return 1;
+    } else {
+        const v = 2;
+        return v;
+    }
+}
+
+function collideVar(a) {
+    var v = 1;
+    if (a) {
+        return v;
+    } else {
+        let v = 2;
+        return v;
+    }
+}
+
+const outer = 1;
+function collideOuterReference(a) {
+    if (a) {
+        return outer;
+    } else {
+        const outer = 2;
+        return outer;
+    }
+}
+
+function collideCatch(a) {
+    try {
+        return 0;
+    } catch (v) {
+        if (a) {
+            return v;
+        } else {
+            const v = 2;
+            return v;
+        }
+    }
+}
+
+// Non-colliding else blocks still receive the safe fix.
+
+function uniqueConst(a) {
+    if (a) {
+        return 1;
+    } else {
+        const v = 2;
+        return v;
+    }
+}
+
+function uniqueLet(a) {
+    const w = 1;
+    if (a) {
+        return w;
+    } else {
+        let v = 2;
+        return v;
+    }
+}
+
+function uniqueFunction(a) {
+    if (a) {
+        return 1;
+    } else {
+        function v() {
+            return 2;
+        }
+        return v();
+    }
+}
+
+function uniqueClass(a) {
+    if (a) {
+        return 1;
+    } else {
+        class V {}
+        return V;
+    }
+}
+
+function uniqueDestructured(a, obj) {
+    if (a) {
+        return 1;
+    } else {
+        const { v } = obj;
+        return v;
+    }
+}
+
+function uniqueVar(a) {
+    if (a) {
+        return 1;
+    } else {
+        var v = 2;
+        return v;
+    }
+}
+
+function uniqueVarRedeclaration(a) {
+    var v = 1;
+    if (a) {
+        return v;
+    } else {
+        var v = 2;
+        return v;
+    }
+}
+
+function nestedBlockKeepsScope(a) {
+    const v = 1;
+    if (a) {
+        return v;
+    } else {
+        {
+            const v = 2;
+            return v;
+        }
+    }
+}
+
+function unusedOuterNameStillShadows(a) {
+    const v = 1;
+    if (a) {
+        return 0;
+    } else {
+        const v = 2;
+        return v;
+    }
+}
+
+function unusedCatchBinding(a) {
+    try {
+        return 0;
+    } catch (v) {
+        if (a) {
+            return 0;
+        } else {
+            const v = 2;
+            return v;
+        }
+    }
+}
+
+function unusedCatchDestructured(a) {
+    try {
+        return 0;
+    } catch ({ v }) {
+        if (a) {
+            return 0;
+        } else {
+            const v = 2;
+            return v;
+        }
+    }
+}
+
+function uniqueCatchBinding(a) {
+    try {
+        return 0;
+    } catch (e) {
+        if (a) {
+            return 0;
+        } else {
+            const v = 2;
+            return v;
+        }
+    }
+}
+
+const outerEscaped = 1;
+function collideUnicodeEscape(a) {
+    if (a) {
+        return \u006futerEscaped;
+    } else {
+        const outerEscaped = 2;
+        return outerEscaped;
+    }
+}
+
+```
+
+# Diagnostics
+```
+nameCollision.js:7:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+     5 │     if (a) {
+     6 │         return v;
+   > 7 │     } else {
+       │       ^^^^^^
+   > 8 │         const v = 2;
+   > 9 │         return v;
+  > 10 │     }
+       │     ^
+    11 │ }
+    12 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:17:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    15 │     if (a) {
+    16 │         return v;
+  > 17 │     } else {
+       │       ^^^^^^
+  > 18 │         let v = 2;
+  > 19 │         return v;
+  > 20 │     }
+       │     ^
+    21 │ }
+    22 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:29:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    27 │     if (a) {
+    28 │         return v();
+  > 29 │     } else {
+       │       ^^^^^^
+  > 30 │         function v() {
+  > 31 │             return 2;
+  > 32 │         }
+  > 33 │         return v();
+  > 34 │     }
+       │     ^
+    35 │ }
+    36 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:41:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    39 │     if (a) {
+    40 │         return V;
+  > 41 │     } else {
+       │       ^^^^^^
+  > 42 │         class V {}
+  > 43 │         return V;
+  > 44 │     }
+       │     ^
+    45 │ }
+    46 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:51:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    49 │     if (a) {
+    50 │         return v;
+  > 51 │     } else {
+       │       ^^^^^^
+  > 52 │         const { v } = obj;
+  > 53 │         return v;
+  > 54 │     }
+       │     ^
+    55 │ }
+    56 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:61:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    59 │     if (a) {
+    60 │         return v;
+  > 61 │     } else {
+       │       ^^^^^^
+  > 62 │         const [v] = arr;
+  > 63 │         return v;
+  > 64 │     }
+       │     ^
+    65 │ }
+    66 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:70:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    68 │     if (v) {
+    69 │         return 1;
+  > 70 │     } else {
+       │       ^^^^^^
+  > 71 │         const v = 2;
+  > 72 │         return v;
+  > 73 │     }
+       │     ^
+    74 │ }
+    75 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:80:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    78 │     if (a) {
+    79 │         return v;
+  > 80 │     } else {
+       │       ^^^^^^
+  > 81 │         let v = 2;
+  > 82 │         return v;
+  > 83 │     }
+       │     ^
+    84 │ }
+    85 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:90:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    88 │     if (a) {
+    89 │         return outer;
+  > 90 │     } else {
+       │       ^^^^^^
+  > 91 │         const outer = 2;
+  > 92 │         return outer;
+  > 93 │     }
+       │     ^
+    94 │ }
+    95 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:102:11 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    100 │         if (a) {
+    101 │             return v;
+  > 102 │         } else {
+        │           ^^^^^^
+  > 103 │             const v = 2;
+  > 104 │             return v;
+  > 105 │         }
+        │         ^
+    106 │     }
+    107 │ }
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:114:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    112 │     if (a) {
+    113 │         return 1;
+  > 114 │     } else {
+        │       ^^^^^^
+  > 115 │         const v = 2;
+  > 116 │         return v;
+  > 117 │     }
+        │     ^
+    118 │ }
+    119 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    112 112 │       if (a) {
+    113 113 │           return 1;
+    114     │ - ····}·else·{
+        114 │ + ····}
+    115 115 │           const v = 2;
+    116 116 │           return v;
+    117     │ - ····}
+    118 117 │   }
+    119 118 │   
+  
+
+```
+
+```
+nameCollision.js:124:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    122 │     if (a) {
+    123 │         return w;
+  > 124 │     } else {
+        │       ^^^^^^
+  > 125 │         let v = 2;
+  > 126 │         return v;
+  > 127 │     }
+        │     ^
+    128 │ }
+    129 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    122 122 │       if (a) {
+    123 123 │           return w;
+    124     │ - ····}·else·{
+        124 │ + ····}
+    125 125 │           let v = 2;
+    126 126 │           return v;
+    127     │ - ····}
+    128 127 │   }
+    129 128 │   
+  
+
+```
+
+```
+nameCollision.js:133:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    131 │     if (a) {
+    132 │         return 1;
+  > 133 │     } else {
+        │       ^^^^^^
+  > 134 │         function v() {
+  > 135 │             return 2;
+  > 136 │         }
+  > 137 │         return v();
+  > 138 │     }
+        │     ^
+    139 │ }
+    140 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    131 131 │       if (a) {
+    132 132 │           return 1;
+    133     │ - ····}·else·{
+        133 │ + ····}
+    134 134 │           function v() {
+    135 135 │               return 2;
+    136 136 │           }
+    137 137 │           return v();
+    138     │ - ····}
+    139 138 │   }
+    140 139 │   
+  
+
+```
+
+```
+nameCollision.js:144:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    142 │     if (a) {
+    143 │         return 1;
+  > 144 │     } else {
+        │       ^^^^^^
+  > 145 │         class V {}
+  > 146 │         return V;
+  > 147 │     }
+        │     ^
+    148 │ }
+    149 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    142 142 │       if (a) {
+    143 143 │           return 1;
+    144     │ - ····}·else·{
+        144 │ + ····}
+    145 145 │           class V {}
+    146 146 │           return V;
+    147     │ - ····}
+    148 147 │   }
+    149 148 │   
+  
+
+```
+
+```
+nameCollision.js:153:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    151 │     if (a) {
+    152 │         return 1;
+  > 153 │     } else {
+        │       ^^^^^^
+  > 154 │         const { v } = obj;
+  > 155 │         return v;
+  > 156 │     }
+        │     ^
+    157 │ }
+    158 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    151 151 │       if (a) {
+    152 152 │           return 1;
+    153     │ - ····}·else·{
+        153 │ + ····}
+    154 154 │           const { v } = obj;
+    155 155 │           return v;
+    156     │ - ····}
+    157 156 │   }
+    158 157 │   
+  
+
+```
+
+```
+nameCollision.js:162:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    160 │     if (a) {
+    161 │         return 1;
+  > 162 │     } else {
+        │       ^^^^^^
+  > 163 │         var v = 2;
+  > 164 │         return v;
+  > 165 │     }
+        │     ^
+    166 │ }
+    167 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    160 160 │       if (a) {
+    161 161 │           return 1;
+    162     │ - ····}·else·{
+        162 │ + ····}
+    163 163 │           var v = 2;
+    164 164 │           return v;
+    165     │ - ····}
+    166 165 │   }
+    167 166 │   
+  
+
+```
+
+```
+nameCollision.js:172:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    170 │     if (a) {
+    171 │         return v;
+  > 172 │     } else {
+        │       ^^^^^^
+  > 173 │         var v = 2;
+  > 174 │         return v;
+  > 175 │     }
+        │     ^
+    176 │ }
+    177 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    170 170 │       if (a) {
+    171 171 │           return v;
+    172     │ - ····}·else·{
+        172 │ + ····}
+    173 173 │           var v = 2;
+    174 174 │           return v;
+    175     │ - ····}
+    176 175 │   }
+    177 176 │   
+  
+
+```
+
+```
+nameCollision.js:182:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    180 │     if (a) {
+    181 │         return v;
+  > 182 │     } else {
+        │       ^^^^^^
+  > 183 │         {
+  > 184 │             const v = 2;
+  > 185 │             return v;
+  > 186 │         }
+  > 187 │     }
+        │     ^
+    188 │ }
+    189 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    180 180 │       if (a) {
+    181 181 │           return v;
+    182     │ - ····}·else·{
+        182 │ + ····}
+    183 183 │           {
+    184 184 │               const v = 2;
+    185 185 │               return v;
+    186     │ - ········}
+    187     │ - ····}
+        186 │ + ········}
+    188 187 │   }
+    189 188 │   
+  
+
+```
+
+```
+nameCollision.js:194:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    192 │     if (a) {
+    193 │         return 0;
+  > 194 │     } else {
+        │       ^^^^^^
+  > 195 │         const v = 2;
+  > 196 │         return v;
+  > 197 │     }
+        │     ^
+    198 │ }
+    199 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:206:11 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    204 │         if (a) {
+    205 │             return 0;
+  > 206 │         } else {
+        │           ^^^^^^
+  > 207 │             const v = 2;
+  > 208 │             return v;
+  > 209 │         }
+        │         ^
+    210 │     }
+    211 │ }
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:219:11 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    217 │         if (a) {
+    218 │             return 0;
+  > 219 │         } else {
+        │           ^^^^^^
+  > 220 │             const v = 2;
+  > 221 │             return v;
+  > 222 │         }
+        │         ^
+    223 │     }
+    224 │ }
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
+
+```
+nameCollision.js:232:11 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    230 │         if (a) {
+    231 │             return 0;
+  > 232 │         } else {
+        │           ^^^^^^
+  > 233 │             const v = 2;
+  > 234 │             return v;
+  > 235 │         }
+        │         ^
+    236 │     }
+    237 │ }
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    230 230 │           if (a) {
+    231 231 │               return 0;
+    232     │ - ········}·else·{
+        232 │ + ········}
+    233 233 │               const v = 2;
+    234 234 │               return v;
+    235     │ - ········}
+    236 235 │       }
+    237 236 │   }
+  
+
+```
+
+```
+nameCollision.js:243:7 lint/style/noUselessElse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    241 │     if (a) {
+    242 │         return \u006futerEscaped;
+  > 243 │     } else {
+        │       ^^^^^^
+  > 244 │         const outerEscaped = 2;
+  > 245 │         return outerEscaped;
+  > 246 │     }
+        │     ^
+    247 │ }
+    248 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+
+```
