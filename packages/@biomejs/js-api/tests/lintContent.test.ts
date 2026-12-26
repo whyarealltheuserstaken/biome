@@ -22,6 +22,62 @@ describe("Biome WebAssembly lintContent", () => {
 		biome.shutdown();
 	});
 
+	it("should emit diagnostics when the linter is enabled", () => {
+		biome.applyConfiguration(projectKey, { linter: { enabled: true } });
+
+		const result = biome.lintContent(projectKey, inputCode, {
+			filePath: "example.js",
+		});
+		const categories = result.diagnostics.map((d) => d.category);
+		expect(categories).toMatchObject([
+			"lint/suspicious/noDebugger",
+			"lint/complexity/noAdjacentSpacesInRegex",
+			"lint/correctness/noUnusedVariables",
+		]);
+	});
+
+	it("should skip diagnostics when the linter is disabled", () => {
+		biome.applyConfiguration(projectKey, { linter: { enabled: false } });
+
+		const result = biome.lintContent(projectKey, inputCode, {
+			filePath: "example.js",
+		});
+
+		expect(result).toEqual({ content: inputCode, diagnostics: [] });
+	});
+
+	it("should skip fixes and diagnostics when the language linter is disabled", () => {
+		biome.applyConfiguration(projectKey, {
+			javascript: { linter: { enabled: false } },
+		});
+
+		const result = biome.lintContent(projectKey, inputCode, {
+			filePath: "example.js",
+			fixFileMode: "safeFixes",
+		});
+
+		expect(result).toEqual({ content: inputCode, diagnostics: [] });
+	});
+
+	it("should skip linting only for the disabled language", () => {
+		biome.applyConfiguration(projectKey, {
+			css: { linter: { enabled: false } },
+		});
+
+		const cssResult = biome.lintContent(projectKey, "a { font-color: red }", {
+			filePath: "example.css",
+		});
+		expect(cssResult).toEqual({
+			content: "a { font-color: red }",
+			diagnostics: [],
+		});
+
+		const jsResult = biome.lintContent(projectKey, inputCode, {
+			filePath: "example.js",
+		});
+		expect(jsResult.diagnostics.length).toBeGreaterThan(0);
+	});
+
 	describe("fixFileMode is undefined/omitted", () => {
 		it("should emit diagnostics", () => {
 			const result = biome.lintContent(projectKey, inputCode, {

@@ -1,5 +1,6 @@
 import type {
 	BiomePath,
+	FeatureKind,
 	FixFileMode,
 	Module,
 	OpenProjectResult,
@@ -298,6 +299,29 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		});
 	}
 
+	/**
+	 * Returns whether `feature` is disabled for `path` by the project configuration.
+	 *
+	 * Callers pass in-memory content and a path hint, so ignore checks against the
+	 * filesystem are skipped.
+	 */
+	private isFeatureDisabled(
+		projectKey: ProjectKey,
+		path: BiomePath,
+		feature: FeatureKind,
+	): boolean {
+		return tryCatchWrapper(() => {
+			const { featuresSupported } = this.workspace.fileFeatures({
+				projectKey,
+				path,
+				features: [feature],
+				ignoreKind: "path",
+				skipIgnoreCheck: true,
+			});
+			return featuresSupported[feature] === "featureNotEnabled";
+		});
+	}
+
 	private withFile<T>(
 		projectKey: ProjectKey,
 		path: string,
@@ -345,6 +369,12 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		content: string,
 		options: FormatContentOptions | FormatContentDebugOptions,
 	): FormatResult<Diagnostic> | FormatDebugResult<Diagnostic> {
+		if (this.isFeatureDisabled(projectKey, options.filePath, "format")) {
+			return isFormatContentDebug(options)
+				? { content, diagnostics: [], ir: "" }
+				: { content, diagnostics: [] };
+		}
+
 		return this.withFile(projectKey, options.filePath, content, (path) => {
 			let code = content;
 
@@ -404,6 +434,10 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		content: string,
 		{ filePath, fixFileMode }: LintContentOptions,
 	): LintResult<Diagnostic> {
+		if (this.isFeatureDisabled(projectKey, filePath, "lint")) {
+			return { content, diagnostics: [] };
+		}
+
 		const maybeFixedContent = fixFileMode
 			? this.withFile(projectKey, filePath, content, (path) => {
 					const { code } = this.workspace.fixFile({

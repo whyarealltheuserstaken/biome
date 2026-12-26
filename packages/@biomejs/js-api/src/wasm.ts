@@ -21,6 +21,28 @@ export interface OpenProjectResult {
 	 */
 	projectKey: ProjectKey;
 }
+export type FeatureKind =
+	"format" | "lint" | "search" | "assist" | "debug" | "htmlFullSupport";
+type FeatureName = FeatureKind[];
+type IgnoreKind = "path" | "ancestors";
+interface SupportsFeatureParams {
+	features: FeatureName;
+	ignoreKind: IgnoreKind;
+	path: BiomePath;
+	projectKey: ProjectKey;
+	skipIgnoreCheck?: boolean;
+}
+type SupportKind =
+	| "supported"
+	| "ignored"
+	| "protected"
+	| "featureNotEnabled"
+	| "fileNotSupported"
+	| "notRequested";
+type FeaturesSupported = { [K in FeatureKind]?: SupportKind };
+interface FileFeaturesResult {
+	featuresSupported: FeaturesSupported;
+}
 interface OpenFileParams {
 	content: FileContent;
 	path: BiomePath;
@@ -146,6 +168,7 @@ export interface Workspace<Configuration, Diagnostic> {
 	free(): void;
 	updateSettings(params: UpdateSettingsParams<Configuration>): void;
 	openProject(params: OpenProjectParams): OpenProjectResult;
+	fileFeatures(params: SupportsFeatureParams): FileFeaturesResult;
 	openFile(params: OpenFileParams): void;
 	closeFile(params: CloseFileParams): void;
 	pullDiagnostics(
