@@ -155,13 +155,7 @@ impl Rule for NoMisplacedAssertion {
                 .syntax()
                 .ancestors()
                 .filter_map(JsCallExpression::cast)
-                .any(|call_expression| {
-                    call_expression
-                        .callee()
-                        .ok()
-                        .and_then(may_extract_nested_expr)
-                        .is_some_and(|callee| callee.contains_it_call())
-                })
+                .any(|call_expression| is_enclosing_test_call(&call_expression, call))
             {
                 return None;
             }
@@ -220,6 +214,26 @@ fn may_extract_nested_expr(callee: AnyJsExpression) -> Option<AnyJsExpression> {
         AnyJsExpression::JsTemplateExpression(template_expr) => template_expr.tag(),
         _ => Some(callee),
     }
+}
+
+/// Returns whether `assertion` sits in a test body owned by `call_expression`.
+fn is_enclosing_test_call(call_expression: &JsCallExpression, assertion: &JsCallExpression) -> bool {
+    if call_expression
+        .callee()
+        .ok()
+        .and_then(may_extract_nested_expr)
+        .is_some_and(|callee| callee.contains_it_call())
+    {
+        return true;
+    }
+
+    // Conditional Vitest tests evaluate the `skipIf`/`runIf` condition, and any
+    // `.each` table, before the test callback. Only arguments of the invocation
+    // count as the test body.
+    call_expression.is_conditional_test_call()
+        && call_expression
+            .arguments()
+            .is_ok_and(|arguments| arguments.range().contains_range(assertion.range()))
 }
 
 /// Returns whether the assertion call is an exception for the `expect` assertion function.

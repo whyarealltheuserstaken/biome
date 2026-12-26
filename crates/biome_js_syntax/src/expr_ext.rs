@@ -1594,6 +1594,113 @@ fn callee_names(callee: AnyJsExpression) -> Option<SmallVec<[TokenText; 5]>> {
     }
 }
 
+/// Returns whether `callee` belongs to a Vitest conditional `it`/`test` invocation.
+fn is_applied_conditional_test_callee(callee: AnyJsExpression) -> bool {
+    let mut current = callee.omit_parentheses();
+    let mut saw_condition_call = false;
+
+    loop {
+        current = match current {
+            AnyJsExpression::JsCallExpression(call) => {
+                let Ok(inner_callee) = call.callee() else {
+                    return false;
+                };
+                let inner_callee = inner_callee.omit_parentheses();
+                let Some(name) = callee_member_name(&inner_callee) else {
+                    return false;
+                };
+                match name.text() {
+                    "skipIf" | "runIf" => saw_condition_call = true,
+                    "each" | "for" | "prop" => {}
+                    _ => return false,
+                }
+                let Some(object) = callee_member_object(inner_callee) else {
+                    return false;
+                };
+                object.omit_parentheses()
+            }
+            AnyJsExpression::JsTemplateExpression(template) => {
+                let Some(tag) = template.tag() else {
+                    return false;
+                };
+                let tag = tag.omit_parentheses();
+                let Some(name) = callee_member_name(&tag) else {
+                    return false;
+                };
+                if !matches!(name.text(), "each" | "for" | "prop") {
+                    return false;
+                }
+                let Some(object) = callee_member_object(tag) else {
+                    return false;
+                };
+                object.omit_parentheses()
+            }
+            AnyJsExpression::JsStaticMemberExpression(_)
+            | AnyJsExpression::JsComputedMemberExpression(_) => {
+                let Some(name) = callee_member_name(&current) else {
+                    return false;
+                };
+                // `skipIf` and `runIf` are applied by calling them. An unapplied
+                // member is the factory, not the test invocation.
+                if !matches!(
+                    name.text(),
+                    "concurrent"
+                        | "sequential"
+                        | "only"
+                        | "skip"
+                        | "fixme"
+                        | "todo"
+                        | "fails"
+                        | "failing"
+                ) {
+                    return false;
+                }
+                let Some(object) = callee_member_object(current) else {
+                    return false;
+                };
+                object.omit_parentheses()
+            }
+            AnyJsExpression::JsIdentifierExpression(identifier) => {
+                let Ok(name) = identifier.name() else {
+                    return false;
+                };
+                let Ok(token) = name.value_token() else {
+                    return false;
+                };
+                return saw_condition_call && matches!(token.text_trimmed(), "it" | "test");
+            }
+            _ => return false,
+        };
+    }
+}
+
+fn callee_member_name(callee: &AnyJsExpression) -> Option<TokenText> {
+    match callee {
+        AnyJsExpression::JsStaticMemberExpression(member) => {
+            let AnyJsName::JsName(name) = member.member().ok()? else {
+                return None;
+            };
+            Some(name.value_token().ok()?.token_text_trimmed())
+        }
+        AnyJsExpression::JsComputedMemberExpression(member) => {
+            let member = member.member().ok()?;
+            let string_lit = member
+                .as_any_js_literal_expression()?
+                .as_js_string_literal_expression()?;
+            string_lit.inner_string_text().ok()
+        }
+        _ => None,
+    }
+}
+
+fn callee_member_object(callee: AnyJsExpression) -> Option<AnyJsExpression> {
+    match callee {
+        AnyJsExpression::JsStaticMemberExpression(member) => member.object().ok(),
+        AnyJsExpression::JsComputedMemberExpression(member) => member.object().ok(),
+        _ => None,
+    }
+}
+
 impl AnyJsLiteralExpression {
     pub fn value_token(&self) -> SyntaxResult<JsSyntaxToken> {
         match self {
@@ -2169,6 +2276,14 @@ impl From<AnyJsMemberExpression> for AnyJsExpression {
 }
 
 impl JsCallExpression {
+    /// Checks whether this call applies Vitest `skipIf` or `runIf` to `it` or `test`.
+    ///
+    /// The factory call that only supplies the condition is not a test invocation.
+    /// Describe and suite calls are excluded.
+    pub fn is_conditional_test_call(&self) -> bool {
+        self.callee().is_ok_and(is_applied_conditional_test_callee)
+    }
+
     /// Returns `true` if this is an optional member access
     ///
     /// ```javascript
@@ -3014,6 +3129,51 @@ mod test {
                 expression.syntax().text_trimmed(),
                 *expected,
                 "Unexpected result for: {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn matches_conditional_test_call() {
+        for source in [
+            "it.skipIf(condition)(name, () => {});",
+            "it.runIf(condition)(name, () => {});",
+            "test.skipIf(condition)(name, () => {});",
+            "test.runIf(condition)(name, () => {});",
+            "it.concurrent.skipIf(condition)(name, () => {});",
+            "test.only.runIf(condition)(name, () => {});",
+            "it.skipIf(condition).concurrent(name, () => {});",
+            "it.skipIf(condition).each(table)(name, () => {});",
+            "it.each(table).skipIf(condition)(name, () => {});",
+            "test.runIf(condition).for(table)(name, () => {});",
+            "it.skipIf(condition).each`n`(name, () => {});",
+            "it[\"skipIf\"](condition)(name, () => {});",
+        ] {
+            let call_expression = extract_call_expression(source);
+            assert!(
+                call_expression.is_conditional_test_call(),
+                "expected conditional test call: {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_non_conditional_test_call() {
+        for source in [
+            "it.skipIf(condition);",
+            "test.runIf(condition);",
+            "it(name, () => {});",
+            "it.each(table)(name, () => {});",
+            "describe.skipIf(condition)(name, () => {});",
+            "describe.runIf(condition)(name, () => {});",
+            "suite.skipIf(condition)(name, () => {});",
+            "foo.skipIf(condition)(name, () => {});",
+            "it.skipIf(condition).each(table);",
+        ] {
+            let call_expression = extract_call_expression(source);
+            assert!(
+                !call_expression.is_conditional_test_call(),
+                "expected non-conditional call: {source}"
             );
         }
     }

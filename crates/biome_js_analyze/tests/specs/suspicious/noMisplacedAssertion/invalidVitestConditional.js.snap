@@ -1,0 +1,162 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidVitestConditional.js
+---
+# Input
+```js
+/* should generate diagnostics */
+import { describe, expect, it, test } from "vitest";
+
+const isWindows = process.platform === "win32";
+
+describe.skipIf(isWindows)("describe.skipIf", () => {
+	expect(1 + 1).toBe(2);
+});
+
+describe.runIf(isWindows)("describe.runIf", () => {
+	expect(1 + 1).toBe(2);
+});
+
+it.skipIf(expect(isWindows).toBeTruthy())("condition", () => {});
+
+test.runIf(expect(isWindows).toBeFalsy())("condition", () => {});
+
+it.skipIf(isWindows).each([expect(1).toBe(1)])("table", () => {});
+
+function helper() {
+	expect(1 + 1).toBe(2);
+}
+
+expect(1 + 1).toBe(2);
+
+```
+
+# Diagnostics
+```
+invalidVitestConditional.js:7:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    6 │ describe.skipIf(isWindows)("describe.skipIf", () => {
+  > 7 │ 	expect(1 + 1).toBe(2);
+      │ 	^^^^^^
+    8 │ });
+    9 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditional.js:11:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    10 │ describe.runIf(isWindows)("describe.runIf", () => {
+  > 11 │ 	expect(1 + 1).toBe(2);
+       │ 	^^^^^^
+    12 │ });
+    13 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditional.js:14:11 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    12 │ });
+    13 │ 
+  > 14 │ it.skipIf(expect(isWindows).toBeTruthy())("condition", () => {});
+       │           ^^^^^^
+    15 │ 
+    16 │ test.runIf(expect(isWindows).toBeFalsy())("condition", () => {});
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditional.js:16:12 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    14 │ it.skipIf(expect(isWindows).toBeTruthy())("condition", () => {});
+    15 │ 
+  > 16 │ test.runIf(expect(isWindows).toBeFalsy())("condition", () => {});
+       │            ^^^^^^
+    17 │ 
+    18 │ it.skipIf(isWindows).each([expect(1).toBe(1)])("table", () => {});
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditional.js:18:28 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    16 │ test.runIf(expect(isWindows).toBeFalsy())("condition", () => {});
+    17 │ 
+  > 18 │ it.skipIf(isWindows).each([expect(1).toBe(1)])("table", () => {});
+       │                            ^^^^^^
+    19 │ 
+    20 │ function helper() {
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditional.js:21:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    20 │ function helper() {
+  > 21 │ 	expect(1 + 1).toBe(2);
+       │ 	^^^^^^
+    22 │ }
+    23 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditional.js:24:1 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    22 │ }
+    23 │ 
+  > 24 │ expect(1 + 1).toBe(2);
+       │ ^^^^^^
+    25 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
