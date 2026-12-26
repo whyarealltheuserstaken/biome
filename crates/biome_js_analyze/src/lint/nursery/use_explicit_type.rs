@@ -238,6 +238,14 @@ declare_lint_rule! {
     /// const nested = { result: fn() as string };
     /// ```
     ///
+    /// The following example is considered correct because `satisfies` checks the value without replacing the inferred type of an allowed initializer:
+    ///
+    /// ```ts
+    /// type Options = { foo: string; value: number };
+    /// const checked = { foo: "bar", value: 1 } as const satisfies Options;
+    /// var func = (value: number) => ({ foo: "bar", value }) as const satisfies Options;
+    /// ```
+    ///
     /// The following examples are considered correct code for a function allowed within specific expression contexts, such as an IIFE, a function passed as an argument, or a function inside an array:
     ///
     /// ```ts
@@ -579,6 +587,7 @@ impl Rule for UseExplicitType {
 /// ```typescript
 /// const func = (value: number) => ({ foo: 'bar', value }) as const;
 /// const func = () => x as const;
+/// const func = () => ({ foo: 'bar' }) as const satisfies Options;
 /// ```
 fn is_direct_const_assertion_in_arrow_functions(func: &AnyJsFunction) -> bool {
     let AnyJsFunction::JsArrowFunctionExpression(arrow_func) = func else {
@@ -589,15 +598,26 @@ fn is_direct_const_assertion_in_arrow_functions(func: &AnyJsFunction) -> bool {
         return false;
     };
 
-    let AnyJsExpression::TsAsExpression(ts_expr) = expr else {
-        return false;
-    };
+    is_const_assertion(&expr)
+}
 
-    let Ok(AnyTsType::TsReferenceType(ts_ref)) = ts_expr.ty() else {
-        return false;
-    };
-
-    ts_ref.to_trimmed_text().text() == "const"
+/// Returns whether `expr` is an `as const` assertion, including when parentheses or `satisfies` wrap it.
+fn is_const_assertion(expr: &AnyJsExpression) -> bool {
+    match expr {
+        AnyJsExpression::TsAsExpression(ts_expr) => {
+            let Ok(AnyTsType::TsReferenceType(ts_ref)) = ts_expr.ty() else {
+                return false;
+            };
+            ts_ref.to_trimmed_text().text() == "const"
+        }
+        AnyJsExpression::TsSatisfiesExpression(ts_expr) => ts_expr
+            .expression()
+            .is_ok_and(|inner| is_const_assertion(&inner)),
+        AnyJsExpression::JsParenthesizedExpression(paren_expr) => paren_expr
+            .expression()
+            .is_ok_and(|inner| is_const_assertion(&inner)),
+        _ => false,
+    }
 }
 
 /// Checks if a function is allowed within specific expression contexts.
@@ -1101,6 +1121,13 @@ fn is_allowed_in_untyped_expression(expr: &AnyJsExpression, allow_placeholders: 
     // Allow parenthesized expressions - check the inner expression recursively
     if let AnyJsExpression::JsParenthesizedExpression(paren_expr) = expr
         && let Ok(inner_expr) = paren_expr.expression()
+    {
+        return is_allowed_in_untyped_expression(&inner_expr, allow_placeholders);
+    }
+
+    // `satisfies` checks the inner expression against a type and keeps that expression's inferred type.
+    if let AnyJsExpression::TsSatisfiesExpression(satisfies_expr) = expr
+        && let Ok(inner_expr) = satisfies_expr.expression()
     {
         return is_allowed_in_untyped_expression(&inner_expr, allow_placeholders);
     }

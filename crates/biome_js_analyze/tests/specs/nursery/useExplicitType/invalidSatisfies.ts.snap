@@ -1,0 +1,309 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidSatisfies.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+type Options = { m?: number; dynamic?: string };
+
+const identifier = someValue;
+const identifierSatisfies = someValue satisfies Options;
+const objectWithIdentifier = { dynamic: someValue };
+const objectWithIdentifierSatisfies = { dynamic: someValue } satisfies Options;
+const parenthesizedIdentifierSatisfies = (someValue) satisfies Options;
+
+let nullSatisfies = null satisfies Options;
+let undefinedSatisfies = undefined satisfies Options;
+
+const untypedArrow = () => ({ m: 1 }) satisfies Options;
+const untypedArrowNoConst = () => ({ m: 1, t: 2 });
+const asAnySatisfies = (value: number) => ({ type: "X", value }) as any satisfies Options;
+
+function missingReturn() {
+	return { m: 1 } as const satisfies Options;
+}
+
+class Holder {
+	method() {
+		return { m: 1 } as const satisfies Options;
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalidSatisfies.ts:4:7 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The variable doesn't have a type defined.
+  
+    2 │ type Options = { m?: number; dynamic?: string };
+    3 │ 
+  > 4 │ const identifier = someValue;
+      │       ^^^^^^^^^^
+    5 │ const identifierSatisfies = someValue satisfies Options;
+    6 │ const objectWithIdentifier = { dynamic: someValue };
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a type to the variable.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:5:7 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The variable doesn't have a type defined.
+  
+    4 │ const identifier = someValue;
+  > 5 │ const identifierSatisfies = someValue satisfies Options;
+      │       ^^^^^^^^^^^^^^^^^^^
+    6 │ const objectWithIdentifier = { dynamic: someValue };
+    7 │ const objectWithIdentifierSatisfies = { dynamic: someValue } satisfies Options;
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a type to the variable.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:6:7 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The variable doesn't have a type defined.
+  
+    4 │ const identifier = someValue;
+    5 │ const identifierSatisfies = someValue satisfies Options;
+  > 6 │ const objectWithIdentifier = { dynamic: someValue };
+      │       ^^^^^^^^^^^^^^^^^^^^
+    7 │ const objectWithIdentifierSatisfies = { dynamic: someValue } satisfies Options;
+    8 │ const parenthesizedIdentifierSatisfies = (someValue) satisfies Options;
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a type to the variable.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:7:7 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The variable doesn't have a type defined.
+  
+    5 │ const identifierSatisfies = someValue satisfies Options;
+    6 │ const objectWithIdentifier = { dynamic: someValue };
+  > 7 │ const objectWithIdentifierSatisfies = { dynamic: someValue } satisfies Options;
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ const parenthesizedIdentifierSatisfies = (someValue) satisfies Options;
+    9 │ 
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a type to the variable.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:8:7 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The variable doesn't have a type defined.
+  
+     6 │ const objectWithIdentifier = { dynamic: someValue };
+     7 │ const objectWithIdentifierSatisfies = { dynamic: someValue } satisfies Options;
+   > 8 │ const parenthesizedIdentifierSatisfies = (someValue) satisfies Options;
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     9 │ 
+    10 │ let nullSatisfies = null satisfies Options;
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a type to the variable.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:10:5 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The variable doesn't have a type defined.
+  
+     8 │ const parenthesizedIdentifierSatisfies = (someValue) satisfies Options;
+     9 │ 
+  > 10 │ let nullSatisfies = null satisfies Options;
+       │     ^^^^^^^^^^^^^
+    11 │ let undefinedSatisfies = undefined satisfies Options;
+    12 │ 
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a type to the variable.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:11:5 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The variable doesn't have a type defined.
+  
+    10 │ let nullSatisfies = null satisfies Options;
+  > 11 │ let undefinedSatisfies = undefined satisfies Options;
+       │     ^^^^^^^^^^^^^^^^^^
+    12 │ 
+    13 │ const untypedArrow = () => ({ m: 1 }) satisfies Options;
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a type to the variable.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:13:22 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Missing return type on function.
+  
+    11 │ let undefinedSatisfies = undefined satisfies Options;
+    12 │ 
+  > 13 │ const untypedArrow = () => ({ m: 1 }) satisfies Options;
+       │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ const untypedArrowNoConst = () => ({ m: 1, t: 2 });
+    15 │ const asAnySatisfies = (value: number) => ({ type: "X", value }) as any satisfies Options;
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a return type to the function.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:14:29 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Missing return type on function.
+  
+    13 │ const untypedArrow = () => ({ m: 1 }) satisfies Options;
+  > 14 │ const untypedArrowNoConst = () => ({ m: 1, t: 2 });
+       │                             ^^^^^^^^^^^^^^^^^^^^^^
+    15 │ const asAnySatisfies = (value: number) => ({ type: "X", value }) as any satisfies Options;
+    16 │ 
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a return type to the function.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:15:24 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Missing return type on function.
+  
+    13 │ const untypedArrow = () => ({ m: 1 }) satisfies Options;
+    14 │ const untypedArrowNoConst = () => ({ m: 1, t: 2 });
+  > 15 │ const asAnySatisfies = (value: number) => ({ type: "X", value }) as any satisfies Options;
+       │                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    16 │ 
+    17 │ function missingReturn() {
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a return type to the function.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:17:1 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Missing return type on function.
+  
+    15 │ const asAnySatisfies = (value: number) => ({ type: "X", value }) as any satisfies Options;
+    16 │ 
+  > 17 │ function missingReturn() {
+       │ ^^^^^^^^^^^^^^^^^^^^^^
+    18 │ 	return { m: 1 } as const satisfies Options;
+    19 │ }
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a return type to the function.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidSatisfies.ts:22:2 lint/nursery/useExplicitType ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Missing return type on member.
+  
+    21 │ class Holder {
+  > 22 │ 	method() {
+       │ 	^^^^^^^^^^
+  > 23 │ 		return { m: 1 } as const satisfies Options;
+  > 24 │ 	}
+       │ 	^
+    25 │ }
+    26 │ 
+  
+  i Declaring the type makes the code self-documented and can speed up TypeScript type checking.
+  
+  i Add a return type to the member.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/2017 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
